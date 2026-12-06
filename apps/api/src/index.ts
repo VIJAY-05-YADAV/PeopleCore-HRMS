@@ -127,13 +127,13 @@ for (const [path, cfg] of Object.entries(resources)) {
     vals.push(Number(req.params.id));
     const result = await pool.query(`UPDATE ${cfg.table} SET ${sets.join(",")} WHERE id=$${vals.length} RETURNING *`, vals);
     if (!result.rowCount) return res.status(404).json({ error: "Record not found" });
-    await audit(req, "update", cfg.table, req.params.id);
+    await audit(req, "update", cfg.table, String(req.params.id));
     res.json({ data: result.rows[0] });
   }));
   app.delete(`/api/${path}/:id`, allow("hr","admin"), asyncRoute(async (req, res) => {
     const result = await pool.query(`DELETE FROM ${cfg.table} WHERE id=$1 RETURNING id`, [req.params.id]);
     if (!result.rowCount) return res.status(404).json({ error: "Record not found" });
-    await audit(req, "delete", cfg.table, req.params.id);
+    await audit(req, "delete", cfg.table, String(req.params.id));
     res.json({ success: true });
   }));
 }
@@ -163,7 +163,7 @@ app.patch("/api/leaves/:id/decision", allow("manager","hr","admin"), asyncRoute(
   const result = await pool.query("UPDATE leaves SET status=$1,decided_by=$2,decision_note=$3 WHERE id=$4 AND status='pending' RETURNING *",
     [parsed.data.status, req.user!.id, parsed.data.decision_note || "", req.params.id]);
   if (!result.rowCount) return res.status(409).json({ error: "Request not found or already decided" });
-  await audit(req, parsed.data.status, "leaves", req.params.id);
+  await audit(req, parsed.data.status, "leaves", String(req.params.id));
   res.json({ data: result.rows[0] });
 }));
 
