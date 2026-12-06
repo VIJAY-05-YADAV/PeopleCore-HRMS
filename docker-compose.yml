@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-peoplecore}
+      POSTGRES_USER: ${POSTGRES_USER:-peoplecore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_local_password}
+    volumes:
+      - peoplecore_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-peoplecore} -d ${POSTGRES_DB:-peoplecore}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment:
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:-postgres://peoplecore:change_this_local_password@db:5432/peoplecore}
+      JWT_SECRET: ${JWT_SECRET:-local_only_change_me_please_32_chars_minimum}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      ANALYTICS_URL: http://analytics:8000
+      REDIS_URL: redis://redis:6379
+    ports: ["4000:4000"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      analytics:
+        condition: service_started
+    restart: unless-stopped
+
+  analytics:
+    build: ./services/analytics
+    ports: ["8000:8000"]
+    restart: unless-stopped
+
+  web:
+    build: ./apps/web
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+    ports: ["3000:3000"]
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  peoplecore_db:
